@@ -40,6 +40,60 @@ interface PendingRequest {
   timer: NodeJS.Timeout;
 }
 
+// Sandboxed plugins only get a minimal, whitelisted environment: the host
+// process may hold bot credentials or other secrets that must never reach
+// untrusted plugin code through `process.env`.
+const SANDBOX_ENV_KEYS = new Set([
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+  "LANG",
+  "LC_ALL",
+  "TZ",
+  "NODE_ENV",
+  // Windows runtime basics
+  "SystemRoot",
+  "SYSTEMROOT",
+  "SYSTEMDRIVE",
+  "COMSPEC",
+  "PATHEXT",
+  "WINDIR",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "PROGRAMFILES",
+  "COMMONPROGRAMFILES",
+  // debug passthrough
+  "QQBOT_SANDBOX_DEBUG",
+]);
+
+function sandboxEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of SANDBOX_ENV_KEYS) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  return env;
+}
+
+// Nearest enclosing node_modules directory, or undefined when `start` sits
+// above any node_modules. Used to cap the fs-read allowlist at the package
+// boundary instead of blindly walking fixed parent levels (which, in dev
+// src/ layouts, used to reach the project root).
+function enclosingNodeModules(start: string): string | undefined {
+  let current = resolve(start);
+  for (let i = 0; i < 32; i += 1) {
+    const candidate = join(current, "node_modules");
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+  return undefined;
+}
+
 export interface SandboxedPluginOptions {
   cwd: string;
   pluginName: string;
@@ -122,7 +176,7 @@ export class SandboxedPlugin {
     this.child = fork(runner, [], {
       cwd: this.options.cwd,
       env: {
-        ...process.env,
+        ...sandboxEnv(),
         JITI_FS_CACHE: "false",
         QQBOT_SANDBOX: "1",
       },
@@ -197,7 +251,6 @@ export class SandboxedPlugin {
       timer.unref?.();
     }
   }
-
   private async collectAllowRead(runner: string): Promise<string[]> {
     const paths = new Set<string>();
     const add = async (path: string): Promise<void> => {
@@ -212,8 +265,18 @@ export class SandboxedPlugin {
     await add(dirname(runner));
     await add(join(dirname(runner), "..", ".."));
     // pnpm store links keep core's dependencies (jiti, etc.) as siblings
-    // under the store's node_modules, not inside the core package.
-    await add(join(dirname(runner), "..", "..", "..", ".."));
+    // under the store's node_modules, not inside the core package. Walk up
+    // from the runner's real directory to the nearest enclosing
+    // node_modules instead of blindly adding fixed parent levels: in dev
+    // (src/) layouts the old fixed walk reached the project root, which
+    // exposed .env / qqbot.config.ts / .qqbot/ to sandboxed plugins.
+    try {
+      const realRunnerDir = await realpath(dirname(runner));
+      const storeModules = enclosingNodeModules(realRunnerDir);
+      if (storeModules) await add(storeModules);
+    } catch {
+      // Fall back to the fixed levels below.
+    }
     await add(join(dirname(runner), "..", "..", "node_modules"));
     await add(join(dirname(runner), "..", "..", "..", "node_modules"));
     await add(join(dirname(runner), "..", "..", "..", "..", "node_modules"));
@@ -447,9 +510,10 @@ export class SandboxedPlugin {
         case "api.delete":
           result = await bot.api.delete(String(args[0]));
           break;
-        case "api.getToken":
-          result = await bot.api.getToken();
-          break;
+        // NOTE: intentionally no "api.getToken" (and no getCredentials) case
+        // here. The child-side bot proxy rejects these methods, but the IPC
+        // channel is the real trust boundary: sandboxed code can send raw
+        // messages, so capability restrictions must be enforced host-side.
         case "getState":
           result = { connectionState: bot.connectionState, ping: bot.ping };
           break;
@@ -485,26 +549,56 @@ export class SandboxedPlugin {
     try {
       const allowed = this.options.manifest?.network ?? [];
       if (allowed.length === 0) throw new Error("sandbox network is disabled (declare qqbot.network)");
-      const url = new URL(String(message.url));
-      const hostAllowed = allowed.some(
-        (host) => host === "*" || url.hostname === host || url.hostname.endsWith(`.${host}`),
-      );
-      if (!hostAllowed) throw new Error(`sandbox network denied: ${url.hostname}`);
-      const response = await fetch(url, {
-        method: String(message.method ?? "GET"),
-        headers: message.headers as Record<string, string> | undefined,
-        body: message.bodyBase64 ? Buffer.from(String(message.bodyBase64), "base64") : undefined,
-        signal: AbortSignal.timeout(15_000),
-      });
+      let url = new URL(String(message.url));
+      let method = String(message.method ?? "GET");
+      let headers = message.headers as Record<string, string> | undefined;
+      let body: Buffer | undefined = message.bodyBase64
+        ? Buffer.from(String(message.bodyBase64), "base64")
+        : undefined;
+      let response!: Response;
+      let redirects = 0;
+      for (;;) {
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new Error(`sandbox fetch protocol denied: ${url.protocol}`);
+        }
+        // Re-validate every hop: fetch follows redirects itself, and the
+        // redirect target would otherwise bypass the hostname allowlist
+        // (classic SSRF pivot into internal/metadata endpoints).
+        const hostAllowed = allowed.some(
+          (host) => host === "*" || url.hostname === host || url.hostname.endsWith(`.${host}`),
+        );
+        if (!hostAllowed) throw new Error(`sandbox network denied: ${url.hostname}`);
+        response = await fetch(url, {
+          method,
+          headers,
+          body,
+          redirect: "manual",
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get("location");
+          if (!location) break;
+          if (++redirects > 5) throw new Error("sandbox fetch: too many redirects");
+          url = new URL(location, url);
+          // Redirects re-validate the URL above; drop the body on change of
+          // method semantics (307/308 keep it, others become GET).
+          if (response.status !== 307 && response.status !== 308 && (method === "POST" || method === "PUT" || method === "PATCH")) {
+            method = "GET";
+            body = undefined;
+          }
+          continue;
+        }
+        break;
+      }
       const buffer = Buffer.from(await response.arrayBuffer());
       if (buffer.length > 30 * 1024 * 1024) throw new Error("sandbox fetch response exceeds 30 MB");
-      const headers: Record<string, string> = {};
+      const responseHeaders: Record<string, string> = {};
       response.headers.forEach((value, key) => {
-        headers[key] = value;
+        responseHeaders[key] = value;
       });
       this.respond(id, true, {
         status: response.status,
-        headers,
+        headers: responseHeaders,
         bodyBase64: buffer.toString("base64"),
       });
     } catch (error) {

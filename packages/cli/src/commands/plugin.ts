@@ -32,6 +32,7 @@ import {
   removeLockEntry,
   resolveLockEntry,
   splitSpec,
+  verifyLockEntry,
   writeLock,
   writeManifest,
 } from "../plugin-lock.js";
@@ -163,6 +164,43 @@ export function registerPluginCommands(program: Command): void {
         } else {
           printSuccess(`已添加插件 ${spec}`);
         }
+      } catch (error) {
+        handleCliError(error);
+      }
+    });
+
+  plugin
+    .command("verify")
+    .description("校验锁文件记录的插件版本与 integrity")
+    .action(async (_options, command: Command) => {
+      const globals = globalOptions(command);
+      try {
+        const cwd = resolveCwd(globals);
+        const lock = await readLock(cwd);
+        const names = Object.keys(lock.plugins);
+        if (names.length === 0) {
+          if (globals.json) printJson({ ok: true, data: [] });
+          else printWarn("锁文件中没有插件记录。");
+          return;
+        }
+        const rows: Array<[string, string, string]> = [];
+        let failed = 0;
+        for (const name of names) {
+          const verification = await verifyLockEntry(cwd, name, lock.plugins[name]!);
+          if (verification.status === "version-mismatch" || verification.status === "integrity-mismatch") {
+            failed += 1;
+          }
+          rows.push([name, verification.status, verification.detail ?? "-"]);
+        }
+        if (globals.json) {
+          printJson({
+            ok: failed === 0,
+            data: rows.map(([name, status, detail]) => ({ name, status, detail })),
+          });
+          return;
+        }
+        printTable(["插件", "状态", "详情"], rows);
+        if (failed > 0) throw new CliError(`${failed} 个插件校验失败`, "GENERAL");
       } catch (error) {
         handleCliError(error);
       }
