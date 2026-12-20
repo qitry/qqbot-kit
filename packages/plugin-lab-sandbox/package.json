@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Sandbox capability lab for qqbot-kit (test plugin, not published)",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [

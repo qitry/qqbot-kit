@@ -163,4 +163,4 @@ pnpm cli --help
 
 ## 许可证
 
-MIT
+[MITNC-1.0](./LICENSE)

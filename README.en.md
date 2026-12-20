@@ -117,4 +117,4 @@ pnpm cli --help
 
 ## License
 
-MIT
+[MITNC-1.0](./LICENSE)

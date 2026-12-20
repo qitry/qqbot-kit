@@ -1,5 +1,6 @@
 {
   "name": "qqbot-kit",
+  "license": "SEE LICENSE IN LICENSE",
   "version": "0.1.4",
   "private": true,
   "type": "module",

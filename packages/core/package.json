@@ -3,7 +3,7 @@
   "version": "0.1.4",
   "description": "qqbot-kit runtime: config, DI, lifecycle, plugins, commands and middleware for QQ official bots",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
