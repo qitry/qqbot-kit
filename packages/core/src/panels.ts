@@ -7,6 +7,7 @@ import { toActionableApiError } from "./errors.js";
 export type PanelScope = "c2c" | "group" | "channel" | "dm";
 
 export interface PanelItem {
+  type: "command" | string;
   name: string;
   desc?: string;
   only_admin?: boolean;
@@ -73,6 +74,7 @@ function buildItems(commands: CommandDefinition<any, any>[], scope: PanelScope):
     const name = commandName(command);
     if (!name) continue;
     items.push({
+      type: "command",
       ...(meta.item ?? {}),
       name,
       desc: meta.description ?? command.description ?? "",

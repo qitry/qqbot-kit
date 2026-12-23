@@ -35,7 +35,7 @@ describe("PanelSyncer", () => {
     expect(api.post).toHaveBeenCalledWith("/v2/panels", {
       scope: "group",
       panel: {
-        items: [{ name: "mute", desc: "群成员禁言", only_admin: true }],
+        items: [{ type: "command", name: "mute", desc: "群成员禁言", only_admin: true }],
       },
     });
 
@@ -56,7 +56,7 @@ describe("PanelSyncer", () => {
     expect(updated[0]?.action).toBe("updated");
     expect(api.put).toHaveBeenCalledWith("/v2/panels/p-1", {
       scope: "group",
-      panel: { items: [{ name: "mute", desc: "新版说明" }] },
+      panel: { items: [{ type: "command", name: "mute", desc: "新版说明" }] },
     });
 
     commands = [];
