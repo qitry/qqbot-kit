@@ -1,6 +1,6 @@
 {
   "name": "@qqbot-kit/plugin-ai",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OpenAI-compatible AI chat plugin for qqbot-kit",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",

@@ -1,3 +1,20 @@
+# 发布 core 0.1.7 / plugin-ai 0.1.1
+
+## 内容
+
+- core：面板元素补充 `type: "command"`，修复 `qqbot panel sync` 业务码 30015。
+- plugin-ai：支持 OpenAI 兼容 function calling / 工具调用，内置群信息、成员、黑名单及 owner 可用的禁言/解除禁言/踢人工具。
+
+## 发布
+
+```bash
+node scripts/publish.mjs
+```
+
+脚本会跳过版本未变化的包，发布 core 0.1.7、plugin-ai 0.1.1。
+
+---
+
 # 发布 core 0.1.6 / cli 0.1.5 / plugin-ai 0.1.0
 
 ## 内容

@@ -1,6 +1,6 @@
 # 更新日志
 
-## Unreleased
+## v0.1.7 - 2026-12-23
 
 ### 修复
 
@@ -9,6 +9,11 @@
 ### 新增
 
 - plugin-ai：支持 OpenAI 兼容 function calling / 工具调用，内置 `group_info`、`group_members`、`group_blacklist` 及仅 owner 可用的 `mute_member`、`unmute_member`、`kick_member`。
+
+### 发布
+
+- `@qqbot-kit/core@0.1.7`
+- `@qqbot-kit/plugin-ai@0.1.1`
 
 ## v0.1.6 - 2026-12-23
 
