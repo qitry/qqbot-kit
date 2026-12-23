@@ -1,3 +1,24 @@
+# 发布 0.1.5（core）/ 0.1.4（cli、health）/ 0.1.1（lab-sandbox）
+
+## 内容
+
+- core：修复入站消息、交互与原始事件重复投递（按官方 ID 去重，10 分钟 / 5000 条）；优雅停止时清理网关 session；插件按 scope 跳过无关模块导入。
+- core：合入沙箱安全加固（收紧豁免与读白名单、宿主侧能力限制、重定向域名复校验、子进程最小环境变量）。
+- cli：`qqbot start` / `qqbot dev` 转发 SIGINT / SIGTERM / SIGHUP 并等待子进程优雅退出，避免孤儿进程重复收消息。
+- cli：新增 `qqbot plugin verify` 校验锁文件版本与 integrity。
+- plugin-health：移除 query token，Bearer 比较改为常量时间。
+- plugin-lab-sandbox：同步沙箱裸模块标识符拦截验证。
+
+## 发布
+
+```bash
+node scripts/publish.mjs
+```
+
+脚本会跳过已发布且版本未变化的包，发布 core 0.1.5、cli 0.1.4、plugin-health 0.1.4、plugin-lab-sandbox 0.1.1。
+
+---
+
 # 发布 core 0.1.4（hotfix）
 
 ## 内容

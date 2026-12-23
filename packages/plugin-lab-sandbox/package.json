@@ -1,6 +1,6 @@
 {
   "name": "@qqbot-kit/plugin-lab-sandbox",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sandbox capability lab for qqbot-kit (test plugin, not published)",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",

@@ -1,6 +1,6 @@
 {
   "name": "@qqbot-kit/core",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "qqbot-kit runtime: config, DI, lifecycle, plugins, commands and middleware for QQ official bots",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",

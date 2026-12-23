@@ -13,7 +13,7 @@ const program = new Command();
 program
   .name("qqbot")
   .description("QQ 官方机器人第三方框架与开发脚手架")
-  .version("0.1.3", "-V, --version", "显示版本")
+  .version("0.1.4", "-V, --version", "显示版本")
   .option("--bot <alias>", "使用的机器人别名")
   .option("--config <path>", "指定 qqbot.config.* 路径")
   .option("--cwd <dir>", "工作目录")
