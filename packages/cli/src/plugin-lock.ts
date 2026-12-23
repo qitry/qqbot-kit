@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
+import { timingSafeEqual } from "node:crypto";
 import { basename, join, resolve } from "node:path";
 import type { PluginEntry } from "@qqbot-kit/core";
 import { capture } from "./context.js";
@@ -219,4 +220,55 @@ export async function writeManifest(cwd: string, manifest: PluginsManifest): Pro
 
 export function npmPackageFileName(name: string): string {
   return basename(name);
+}
+
+// Constant-time string comparison so integrity checks do not leak
+// prefix-matching timing.
+export function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) {
+    timingSafeEqual(bufA, bufA);
+    return false;
+  }
+  return timingSafeEqual(bufA, bufB);
+}
+
+export type LockVerificationStatus = "ok" | "local" | "version-mismatch" | "integrity-mismatch" | "unknown";
+
+export interface LockVerification {
+  name: string;
+  status: LockVerificationStatus;
+  detail?: string;
+}
+
+// Enforces what the lockfile records: the installed version must still match
+// the locked version, and the registry's current dist.integrity for that
+// exact version must still match what was recorded at install time.
+// Without this the lockfile's integrity field is write-only decoration.
+export async function verifyLockEntry(cwd: string, name: string, entry: PluginLockEntry): Promise<LockVerification> {
+  if (entry.local) return { name, status: "local" };
+  if (!entry.version || !entry.integrity) {
+    return { name, status: "unknown", detail: "锁文件缺少 version/integrity，无法校验" };
+  }
+  let installed: string | undefined;
+  try {
+    const pkg = JSON.parse(await readFile(join(cwd, "node_modules", name, "package.json"), "utf8")) as {
+      version?: string;
+    };
+    installed = pkg.version;
+  } catch {
+    return { name, status: "unknown", detail: "插件未安装" };
+  }
+  if (installed !== entry.version) {
+    return { name, status: "version-mismatch", detail: `已安装 ${installed}，锁定 ${entry.version}` };
+  }
+  const registryIntegrity = await npmField(cwd, `${name}@${entry.version}`, "dist.integrity");
+  if (!registryIntegrity) {
+    return { name, status: "unknown", detail: "无法从 registry 读取 integrity" };
+  }
+  if (!safeEqual(registryIntegrity, entry.integrity)) {
+    return { name, status: "integrity-mismatch", detail: "registry integrity 与锁文件不一致，该版本可能被重新发布" };
+  }
+  return { name, status: "ok" };
 }

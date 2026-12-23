@@ -17,6 +17,9 @@ const BLOCKED_BUILTINS = new Set([
   "worker_threads",
   "cluster",
   "inspector",
+  // `node:module` exposes createRequire(), which lets plugin code forge a
+  // framework-looking `parent.filename` and bypass the CJS exemption below.
+  "module",
 ]);
 
 const BLOCKED_PACKAGES = new Set([
@@ -99,10 +102,26 @@ moduleAny._load = function (
 ): unknown {
   if (
     typeof request === "string" &&
-    !isFrameworkParent(parent?.filename ?? "") &&
-    isBlockedSpecifier(request)
+    !isFrameworkParent(parent?.filename ?? "")
   ) {
-    throw new Error(`sandbox: network/process module blocked: ${request}`);
+    if (isBlockedSpecifier(request)) {
+      throw new Error(`sandbox: network/process module blocked: ${request}`);
+    }
+    // Check the resolved path too: a bare or relative specifier such as
+    // "./node_modules/axios/index.js" would otherwise dodge the specifier
+    // check while resolving into a blocked package.
+    let resolvedFile: string | undefined;
+    try {
+      const resolveFilename = (Module as unknown as {
+        _resolveFilename: (request: string, parent?: unknown, isMain?: boolean) => string;
+      })._resolveFilename;
+      resolvedFile = resolveFilename.call(Module, request, parent);
+    } catch {
+      resolvedFile = undefined;
+    }
+    if (resolvedFile && isBlockedResolved(pathToFileURL(resolvedFile).href)) {
+      throw new Error(`sandbox: network/process module blocked: ${resolvedFile}`);
+    }
   }
   return originalModuleLoad.call(this, request, parent, ...rest);
 };
