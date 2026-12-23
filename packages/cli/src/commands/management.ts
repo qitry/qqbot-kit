@@ -41,7 +41,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.get<unknown>(`/v2/groups/${groupOpenid}/info`);
+        const result = await context.bot.group.info(groupOpenid);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -55,7 +55,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.get<unknown>(`/v2/groups/${groupOpenid}/bot_state`);
+        const result = await context.bot.group.botState(groupOpenid);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -71,18 +71,10 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const members: unknown[] = [];
-        let cursor = options.cursor as string | undefined;
-        do {
-          const query = new URLSearchParams();
-          if (cursor) query.set("cursor", cursor);
-          const page = await context.bot.api.get<{ members?: unknown[]; next_cursor?: string }>(
-            `/v2/groups/${groupOpenid}/members?${query.toString()}`,
-          );
-          members.push(...(page.members ?? []));
-          cursor = page.next_cursor;
-          if (!options.all || !cursor) break;
-        } while (cursor);
+        const members = await context.bot.group.members(groupOpenid, {
+          cursor: options.cursor as string | undefined,
+          all: Boolean(options.all),
+        });
         if (globals.json) printJson({ ok: true, data: members });
         else
           printTable(
@@ -110,9 +102,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.get<unknown>(
-          `/v2/groups/${groupOpenid}/members/${memberOpenid}`,
-        );
+        const result = await context.bot.group.member(groupOpenid, memberOpenid);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -129,10 +119,7 @@ export function registerManagementCommands(program: Command): void {
         const members = parseCsv(options.members);
         if (!members.length) throw new CliError("--members 不能为空", "USAGE");
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.post<unknown>(
-          `/v2/groups/${groupOpenid}/batch_remove_members`,
-          { member_openids: members },
-        );
+        const result = await context.bot.group.removeMembers(groupOpenid, members);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -148,18 +135,10 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const list: unknown[] = [];
-        let cursor = options.cursor as string | undefined;
-        do {
-          const query = new URLSearchParams();
-          if (cursor) query.set("cursor", cursor);
-          const page = await context.bot.api.get<{ list?: unknown[]; next_cursor?: string }>(
-            `/v2/groups/${groupOpenid}/join_request_list?${query.toString()}`,
-          );
-          list.push(...(page.list ?? []));
-          cursor = page.next_cursor;
-          if (!options.all || !cursor) break;
-        } while (cursor);
+        const list = await context.bot.group.joinRequests(groupOpenid, {
+          cursor: options.cursor as string | undefined,
+          all: Boolean(options.all),
+        });
         if (globals.json) printJson({ ok: true, data: list });
         else
           printTable(
@@ -190,15 +169,13 @@ export function registerManagementCommands(program: Command): void {
     .action(async (groupOpenid: string, memberOpenid: string, options, command: Command) => {
       const globals = globalOptions(command);
       try {
-        const body: Record<string, unknown> = { op: options.decline ? "decline" : "approve" };
-        if (options.joinRequestId) body.join_request_id = options.joinRequestId;
-        if (options.decline && options.reason) body.reject_reason = options.reason;
-        if (options.blacklist) body.add_to_member_blacklist = true;
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.post<unknown>(
-          `/v2/groups/${groupOpenid}/approval_join_request/${memberOpenid}`,
-          body,
-        );
+        const result = await context.bot.group.approveJoin(groupOpenid, memberOpenid, {
+          decline: Boolean(options.decline),
+          joinRequestId: options.joinRequestId as string | undefined,
+          reason: options.reason as string | undefined,
+          blacklist: Boolean(options.blacklist),
+        });
         printResult(globals, result ?? { ok: true });
       } catch (error) {
         handleCliError(error);
@@ -214,7 +191,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.get<unknown>("/v2/groups/join_approval_strategy");
+        const result = await context.bot.group.joinStrategies();
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -230,7 +207,7 @@ export function registerManagementCommands(program: Command): void {
       try {
         const body = await readJsonFile<Record<string, unknown>>(options.file);
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.post<unknown>("/v2/groups/join_approval_strategy", body);
+        const result = await context.bot.group.createJoinStrategy(body);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -246,10 +223,7 @@ export function registerManagementCommands(program: Command): void {
       try {
         const body = await readJsonFile<Record<string, unknown>>(options.file);
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.patch<unknown>(
-          `/v2/groups/join_approval_strategy/${strategyId}`,
-          body,
-        );
+        const result = await context.bot.group.updateJoinStrategy(strategyId, body);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -263,7 +237,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        await context.bot.api.delete(`/v2/groups/join_approval_strategy/${strategyId}`);
+        await context.bot.group.deleteJoinStrategy(strategyId);
         if (globals.json) printJson({ ok: true, data: { strategyId } });
         else printSuccess(`已删除策略 ${strategyId}`);
       } catch (error) {
@@ -278,10 +252,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.post<unknown>(
-          `/v2/groups/join_approval_strategy/${strategyId}/execute`,
-          {},
-        );
+        const result = await context.bot.group.executeJoinStrategy(strategyId);
         printResult(globals, result ?? { ok: true });
       } catch (error) {
         handleCliError(error);
@@ -297,10 +268,7 @@ export function registerManagementCommands(program: Command): void {
       try {
         const body = await readJsonFile<Record<string, unknown>>(options.file);
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.post<unknown>(
-          `/v2/groups/join_approval_strategy/${strategyId}/whitelist_users`,
-          body,
-        );
+        const result = await context.bot.group.setJoinStrategyWhitelist(strategyId, body);
         printResult(globals, result ?? { ok: true });
       } catch (error) {
         handleCliError(error);
@@ -316,7 +284,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.get<unknown>(`/v2/groups/${groupOpenid}/member_blacklist`);
+        const result = await context.bot.group.blacklist(groupOpenid);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -334,10 +302,10 @@ export function registerManagementCommands(program: Command): void {
           const members = parseCsv(options.members);
           if (!members.length) throw new CliError("--members 不能为空", "USAGE");
           const context = await createBotContext(command, globals);
-          const result = await context.bot.api.post<unknown>(
-            `/v2/groups/${groupOpenid}/member_blacklist`,
-            { op: op === "add" ? "add" : "del", member_openids: members },
-          );
+          const result =
+            op === "add"
+              ? await context.bot.group.blacklistAdd(groupOpenid, members)
+              : await context.bot.group.blacklistRemove(groupOpenid, members);
           printResult(globals, result);
         } catch (error) {
           handleCliError(error);
@@ -354,7 +322,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.get<unknown>(`/v2/groups/${groupOpenid}/restrict_chat_setting`);
+        const result = await context.bot.group.muteList(groupOpenid);
         printResult(globals, result);
       } catch (error) {
         handleCliError(error);
@@ -370,18 +338,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.post<unknown>(
-          `/v2/groups/${groupOpenid}/restrict_chat_setting`,
-          {
-            members: [
-              {
-                op: "add",
-                member_openid: options.member,
-                mute_expire_at: options.until,
-              },
-            ],
-          },
-        );
+        const result = await context.bot.group.mute(groupOpenid, options.member, options.until);
         printResult(globals, result ?? { ok: true });
       } catch (error) {
         handleCliError(error);
@@ -396,12 +353,7 @@ export function registerManagementCommands(program: Command): void {
       const globals = globalOptions(command);
       try {
         const context = await createBotContext(command, globals);
-        const result = await context.bot.api.post<unknown>(
-          `/v2/groups/${groupOpenid}/restrict_chat_setting`,
-          {
-            members: [{ op: "del", member_openid: options.member, mute_expire_at: "" }],
-          },
-        );
+        const result = await context.bot.group.unmute(groupOpenid, options.member);
         printResult(globals, result ?? { ok: true });
       } catch (error) {
         handleCliError(error);

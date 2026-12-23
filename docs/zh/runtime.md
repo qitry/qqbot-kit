@@ -241,6 +241,15 @@ process.once("SIGTERM", () => void app.stop());
 
 运行时按消息 ID、交互 eventId、原始事件 eventId 对入站事件去重（默认 10 分钟、最多 5000 条），重复事件在进入命令和插件前丢弃。QQ 网关仍是至少一次投递，写操作仍需按[最佳实践](./plugin-development/best-practices.md)做幂等。
 
+### 群管、按钮与面板
+
+- `bot.group` / `ctx.group`：`info`、`botState`、`members`、`member`、`removeMembers`、`kick`、`joinRequests`、`approveJoin`、`blacklist`、`blacklistAdd`、`blacklistRemove`、`muteList`、`mute`、`unmute` 及入群策略接口。
+- `CommandContext` 额外提供 `scope`、`groupOpenid`、`senderId`、`isOwner`、`isGroup`、`isC2C`。
+- `parseInteraction(event)` 返回按 `c2c` / `group` / `guild` 区分的判别联合类型；`bot:interaction` 事件也包含 `interaction` 字段。
+- `sendButtons()` / `confirm()` / `buildKeyboard()` 用于 Markdown 按钮和确认流程。
+- `app.syncPanels()` 按命令的 `panel` 元数据同步指令面板；命令支持 `positionals` 声明混合位置参数并自动生成 usage。
+- `classifyApiError()` 把接口错误映射为 `WhitelistRequiredError`、`PermissionDeniedError`、`RateLimitError` 等带提示的错误。
+
 ## 4. DI 容器
 
 ### token

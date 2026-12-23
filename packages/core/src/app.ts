@@ -17,10 +17,14 @@ import { Container, CORE_SERVICES, token } from "./container.js";
 import { resolveCredentials } from "./credentials.js";
 import { InboundDeduper } from "./dedupe.js";
 import { EventBus } from "./events.js";
+import { attachGroupApi, type GroupApi } from "./group.js";
 import { resolveIntents } from "./intents.js";
+import { parseInteraction, type ParsedInteraction } from "./interaction.js";
 import { createLogger } from "./logger.js";
 import { createDedupeMiddleware, createMiddlewarePreset } from "./middleware.js";
+import { PanelSyncer, type PanelSyncOptions, type PanelSyncResult } from "./panels.js";
 import { PluginManager, createMiddlewareRegistry, type MiddlewareRegistry } from "./plugin.js";
+import { applyProxy, resolveProxyConfig, type ProxyHandle } from "./proxy.js";
 import { createStorage, type StorageService } from "./storage.js";
 import type {
   AppOptions,
@@ -35,6 +39,7 @@ const VERSION = "0.1.5";
 export interface BotRuntime {
   config: ResolvedBotConfig;
   bot: QQBot;
+  group: GroupApi;
   container: Container;
   plugins: PluginManager;
   ready: boolean;
@@ -60,6 +65,7 @@ export interface AppEvents extends Record<string, unknown> {
     bot: QQBot;
     config: ResolvedBotConfig;
     event: InteractionEvent;
+    interaction: ParsedInteraction;
     ctx: unknown;
   };
   "bot:raw": {
@@ -86,6 +92,7 @@ export class App {
 
   private started = false;
   private stopping = false;
+  private proxyHandle?: ProxyHandle;
   private readonly stopPromises: Promise<void>[] = [];
   private readonly readyResolvers: Array<() => void> = [];
   private readonly readyPromise: Promise<void>;
@@ -191,6 +198,10 @@ export class App {
     const bots = normalizeBots(this.config);
     if (bots.length === 0) throw new Error("配置中没有启用的机器人");
 
+    const proxySetting = this.config.proxy ?? bots.find((bot) => bot.proxy)?.proxy;
+    const proxyConfig = resolveProxyConfig(proxySetting);
+    if (proxyConfig) this.proxyHandle = applyProxy(proxyConfig);
+
     for (const config of bots) {
       if ((config.transport ?? "websocket") === "webhook") {
         throw new Error("Webhook 模式暂时不支持，请使用 WebSocket。");
@@ -217,6 +228,7 @@ export class App {
         baseUrl: credentials.sandbox ? "https://sandbox.api.sgroup.qq.com" : undefined,
         sessionPersistence: this.storage.sessionPersistence(config.accountId ?? credentials.alias ?? config.alias),
       });
+      attachGroupApi(bot);
 
       const resolvedConfig: ResolvedBotConfig = {
         ...config,
@@ -229,6 +241,7 @@ export class App {
       const runtime: BotRuntime = {
         config: resolvedConfig,
         bot,
+        group: bot.group,
         container: botContainer,
         plugins: new PluginManager({
           cwd: this.cwd,
@@ -278,6 +291,7 @@ export class App {
         services: runtime.container,
         prefixes: normalizePrefixes(this.config.commands?.prefix),
         unknownCommandReply: this.config.commands?.unknownCommandReply ?? false,
+        owners: this.config.owners ?? [],
       }),
     );
   }
@@ -326,7 +340,14 @@ export class App {
         this.logger.debug?.("duplicate interaction dropped", { bot: config.alias, eventId: id });
         return;
       }
-      void this.events.emit("bot:interaction", { app: this, bot, config, event, ctx });
+      void this.events.emit("bot:interaction", {
+        app: this,
+        bot,
+        config,
+        event,
+        interaction: parseInteraction(event),
+        ctx,
+      });
     });
     bot.on("rawEvent", (event) => {
       if (event.eventId && !dedupe.accept(`raw:${event.eventId}`)) {
@@ -377,6 +398,18 @@ export class App {
 
     await this.plugins.ready();
     for (const runtime of this.bots) await runtime.plugins.ready();
+    if (this.config.panels?.autoSync) {
+      try {
+        await this.syncPanels({
+          scopes: this.config.panels.scopes,
+          prune: this.config.panels.prune,
+        });
+      } catch (error) {
+        this.logger.error("panel sync failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
     await this.events.emit("app:ready", { app: this });
     return this;
   }
@@ -401,9 +434,25 @@ export class App {
     for (const runtime of this.bots) await runtime.plugins.stop();
     await this.plugins.stop();
     await this.storage.flush();
+    this.proxyHandle?.dispose();
+    this.proxyHandle = undefined;
     await this.events.emit("app:stop", { app: this });
     this.started = false;
     this.stopping = false;
+  }
+
+  async syncPanels(options: PanelSyncOptions = {}): Promise<PanelSyncResult[]> {
+    const syncer = new PanelSyncer({
+      commands: this.commands,
+      storage: this.storage.scope("__panels"),
+      logger: this.logger,
+    });
+    const results: PanelSyncResult[] = [];
+    for (const runtime of this.bots) {
+      if (options.bot && runtime.config.alias !== options.bot) continue;
+      results.push(...(await syncer.syncBot(runtime.bot, runtime.config.alias, options)));
+    }
+    return results;
   }
 
   use(middleware: Middleware): this {

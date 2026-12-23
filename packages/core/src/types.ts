@@ -37,6 +37,8 @@ export interface BotConfig {
   accountId?: string;
   sandbox?: boolean;
   enabled?: boolean;
+  /** Optional per-bot HTTP/WebSocket proxy; overrides top-level `proxy`. */
+  proxy?: import("./proxy.js").ProxySetting;
 }
 
 export interface MiddlewareConfig {
@@ -106,6 +108,15 @@ export interface QQBotKitConfig {
   logging?: LoggingConfig;
   sandbox?: boolean;
   dataDir?: string;
+  /** Sender openids treated as owners by CommandContext.isOwner. */
+  owners?: string[];
+  /** HTTP/WebSocket proxy; falls back to HTTPS_PROXY / HTTP_PROXY / ALL_PROXY / NO_PROXY. */
+  proxy?: import("./proxy.js").ProxySetting;
+  panels?: {
+    autoSync?: boolean;
+    scopes?: import("./panels.js").PanelScope[];
+    prune?: boolean;
+  };
 }
 
 export interface ResolvedBotConfig extends BotConfig {

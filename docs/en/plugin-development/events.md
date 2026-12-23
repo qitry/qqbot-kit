@@ -82,7 +82,7 @@ ctx.events.on("bot:interaction", async ({ bot, event, ctx }) => {
 });
 ```
 
-Interaction events come from buttons and menus. `ctx` contains `eventId` and `replyTarget`, but is typed `unknown`.
+Interaction events come from buttons and menus. `ctx` contains `eventId` and `replyTarget`, but is typed `unknown`. The event payload also includes `interaction` (the result of `parseInteraction(event)`), discriminated by `c2c` / `group` / `guild` with `groupOpenid`, `userOpenid`, `buttonData`, and similar fields.
 
 Acknowledge quickly to avoid platform timeouts.
 

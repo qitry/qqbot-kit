@@ -16,6 +16,16 @@ const reconnectSchema = z.object({
   delays: z.array(z.number()).optional(),
 });
 
+const proxySchema = z.union([
+  z.string(),
+  z.object({
+    http: z.string().optional(),
+    https: z.string().optional(),
+    all: z.string().optional(),
+    noProxy: z.union([z.string(), z.array(z.string())]).optional(),
+  }),
+]);
+
 export const botConfigSchema = z.object({
   alias: z.string().min(1).optional(),
   appId: z.string().min(1).optional(),
@@ -28,6 +38,7 @@ export const botConfigSchema = z.object({
   accountId: z.string().optional(),
   sandbox: z.boolean().optional(),
   enabled: z.boolean().optional(),
+  proxy: proxySchema.optional(),
 });
 
 const pluginEntrySchema = z.union([
@@ -84,6 +95,15 @@ export const configSchema = z.object({
     .optional(),
   sandbox: z.boolean().optional(),
   dataDir: z.string().optional(),
+  owners: z.array(z.string()).optional(),
+  proxy: proxySchema.optional(),
+  panels: z
+    .object({
+      autoSync: z.boolean().optional(),
+      scopes: z.array(z.enum(["c2c", "group", "channel", "dm"])).optional(),
+      prune: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export function defineConfig(config: QQBotKitConfig): QQBotKitConfig {

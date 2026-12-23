@@ -21,6 +21,7 @@ import {
   writeEnvFile,
   type GlobalOptions,
 } from "../context.js";
+import { resolveBuildMode, resolveStartPlan } from "../project-build.js";
 import { createPlugin, createProject, initProject, listTemplates } from "../scaffold.js";
 import { entrySpec, splitSpec } from "../plugin-lock.js";
 import {
@@ -659,12 +660,13 @@ await bot.start();
       const globals = globalOptions(command);
       try {
         const cwd = resolveCwd(globals);
-        const entry = existsSync(join(cwd, "dist/index.js"))
-          ? "dist/index.js"
-          : existsSync(join(cwd, "dist/src/index.js"))
-            ? "dist/src/index.js"
-            : "src/index.js";
-        const code = await run("node", [entry], cwd);
+        let plan;
+        try {
+          plan = resolveStartPlan(cwd);
+        } catch (error) {
+          throw new CliError(error instanceof Error ? error.message : String(error), "USAGE");
+        }
+        const code = await run("node", [plan.entry], cwd);
         if (code !== 0) process.exitCode = code;
       } catch (error) {
         handleCliError(error);
@@ -679,9 +681,19 @@ await bot.start();
       try {
         const cwd = resolveCwd(globals);
         const pm = projectPackageManager(cwd);
-        if (!existsSync(join(cwd, "tsconfig.json"))) {
-          printWarn("没有 tsconfig.json，跳过构建。");
+        const mode = resolveBuildMode(cwd);
+        if (mode === "js") {
+          printLine("项目没有 tsconfig.json，使用源码入口，无需构建。");
           return;
+        }
+        if (mode === "missing-tsconfig") {
+          throw new CliError(
+            "未找到 tsconfig.json，无法构建 TypeScript 项目。请先补充 tsconfig.json，或使用 qqbot create 重新生成项目模板。",
+            "USAGE",
+          );
+        }
+        if (mode === "missing-entry") {
+          throw new CliError("未找到入口文件 src/index.ts 或 src/index.js，无法构建。", "USAGE");
         }
         const code = await run(pm, ["exec", "tsc", "-p", "tsconfig.json"], cwd);
         if (code !== 0) process.exitCode = code;

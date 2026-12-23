@@ -423,6 +423,31 @@ qqbot plugin add @qqbot-kit/plugin-lab --yes
 qqbot plugin add @qqbot-kit/plugin-lab-sandbox --yes
 ```
 
+### plugin-ai
+
+OpenAI 兼容接口的私聊/群聊 AI 对话插件：
+
+```bash
+qqbot plugin add @qqbot-kit/plugin-ai --yes
+```
+
+```ts
+plugins: {
+  options: {
+    "@qqbot-kit/plugin-ai": {
+      baseURL: "https://api.openai.com/v1",
+      apiKey: "${OPENAI_API_KEY}",
+      model: "gpt-4o-mini",
+      systemPrompt: "你是一个友好的群聊助手。",
+      maxHistory: 20,
+      contextScope: "group",
+    },
+  },
+}
+```
+
+私聊直接回复，群聊默认只处理 @ 消息（`requireMention`）。上下文按群或用户保存在 `ctx.storage`，支持 `/ai reset` 和 `/ai status`。
+
 ## 9. 本地开发
 
 ```bash

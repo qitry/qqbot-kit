@@ -1,6 +1,6 @@
 import Table from "cli-table3";
 import pc from "picocolors";
-import { ApiError, GatewayError } from "@qqbot-kit/core";
+import { ApiError, GatewayError, QQBotKitApiError } from "@qqbot-kit/core";
 
 export interface OutputOptions {
   json?: boolean;
@@ -113,6 +113,22 @@ export class CliError extends Error {
 function classify(error: unknown): { message: string; code: ErrorCode; details?: CliErrorDetails } {
   if (error instanceof CliError) {
     return { message: error.message, code: error.code, details: error.details };
+  }
+  if (error instanceof QQBotKitApiError) {
+    const code: ErrorCode =
+      error.kind === "auth"
+        ? "AUTH"
+        : error.kind === "network"
+          ? "NETWORK"
+          : error.kind === "not-found"
+            ? "NOT_FOUND"
+            : "API";
+    const message = error.hint ? `${error.message}\n提示：${error.hint}` : error.message;
+    return {
+      message,
+      code,
+      details: { httpStatus: error.status, bizCode: error.bizCode, path: error.path, cause: error.cause },
+    };
   }
   if (error instanceof ApiError) {
     const detail = [

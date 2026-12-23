@@ -2,6 +2,7 @@ import Module, { createRequire, registerHooks, type ResolveHookSync } from "node
 import { pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
 import type { CommandContext, CommandDefinition, CommandResult } from "../commands.js";
+import { GroupApi } from "../group.js";
 import type { PluginContext, PluginDefinition } from "../plugin.js";
 import type { Logger } from "../types.js";
 
@@ -397,11 +398,23 @@ function buildCommandContext(message: Record<string, unknown>, extra: Record<str
     extra.ping as number | undefined,
   );
   const replyTarget = (extra.replyTarget ?? message.replyTarget) as CommandContext["replyTarget"];
+  const scope = String(message.kind ?? "c2c") as CommandContext["scope"];
+  const groupOpenid =
+    (message.groupOpenid as string | undefined) ??
+    (replyTarget?.scope === "group" ? replyTarget.targetId : undefined);
+  const senderId = String(message.senderId ?? "");
   return {
     bot: bot as never,
+    group: new GroupApi(bot as never),
     app: appInfo,
     message: message as never,
     replyTarget,
+    scope,
+    groupOpenid,
+    senderId,
+    isOwner: false,
+    isGroup: scope === "group",
+    isC2C: scope === "c2c",
     args: extra.args,
     options: extra.options,
     rawArgs: Array.isArray(extra.args) ? extra.args.map(String) : [],

@@ -23,6 +23,7 @@ export interface MiddlewareRegistry {
 export interface PluginContext {
   app: unknown;
   bot?: QQBot;
+  group?: import("./group.js").GroupApi;
   container: Container;
   logger: Logger;
   config: Record<string, unknown>;
@@ -380,6 +381,7 @@ export class PluginManager {
     const context: PluginContext = {
       app: this.options.app,
       bot: this.options.bot,
+      group: this.options.bot?.group,
       container: this.options.container,
       logger: pluginLogger,
       config: plugin.config,

@@ -8,6 +8,7 @@ import dotenv from "dotenv";
 import type { Command } from "commander";
 import {
   QQBot,
+  attachGroupApi,
   createLogger,
   findConfigFile,
   findProjectRoot,
@@ -94,6 +95,7 @@ export async function createBotContext(
     baseUrl: credentials.sandbox ? "https://sandbox.api.sgroup.qq.com" : undefined,
     tokenPrefetch: "async",
   });
+  attachGroupApi(bot);
   return { bot, credentials, logger, cwd };
 }
 

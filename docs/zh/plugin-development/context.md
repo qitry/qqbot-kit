@@ -8,6 +8,7 @@
 |---|---|---|---|---|
 | `ctx.app` | `unknown` | App 实例 | App 实例 | `{ cwd }` |
 | `ctx.bot` | `QQBot \| undefined` | `undefined` | 当前 Bot | Bot 代理 |
+| `ctx.group` | `GroupApi \| undefined` | `undefined` | 当前 Bot 的群管 API | 通过 `ctx.bot.group` 可用 |
 | `ctx.container` | `Container` | 根容器 | Bot 子容器 | 抛错 |
 | `ctx.logger` | `Logger` | 有 | 有 | IPC 代理 |
 | `ctx.config` | `Record<string, unknown>` | 解析后的配置 | 解析后的配置 | 同左 |

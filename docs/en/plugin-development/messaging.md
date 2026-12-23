@@ -153,6 +153,25 @@ await c.bot.acknowledgeInteraction(eventId, 0, { toast: "received" });
 
 Call it before the platform timeout.
 
+Buttons and confirmation flows have built-in helpers:
+
+```ts
+import { confirm, sendButtons } from "@qqbot-kit/core";
+
+await sendButtons(c.bot, c.replyTarget!, "Choose", [
+  [{ label: "Check in", style: "primary", data: "checkin" }],
+], { markdown: true });
+
+const result = await confirm(c.bot, c.replyTarget!, {
+  content: "Continue?",
+  markdown: true,
+  timeoutMs: 30_000,
+});
+if (result.confirmed) { /* ... */ }
+```
+
+`confirm()` waits for the matching interaction, acknowledges it, and handles timeout and concurrent requests.
+
 ## 12. Raw API
 
 ```ts

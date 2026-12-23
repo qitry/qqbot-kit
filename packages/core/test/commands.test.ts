@@ -116,4 +116,70 @@ describe("command middleware", () => {
     expect(bot.sendText).toHaveBeenCalledOnce();
     expect((bot.sendText.mock.calls[0] as unknown[])[1]).toContain("参数错误");
   });
+
+  it("parses mixed positionals and replies with usage on errors", async () => {
+    const registry = new CommandRegistry();
+    registry.register(
+      defineCommand({
+        name: "mute",
+        positionals: [
+          { name: "member", description: "成员 openid" },
+          { name: "minutes", type: "number", integer: true, min: 1 },
+        ],
+        async run(ctx) {
+          await ctx.reply(`${(ctx.args as { member: string }).member}:${(ctx.args as { minutes: number }).minutes}`);
+        },
+      }),
+    );
+    const bot = fakeBot();
+    const middleware = createCommandMiddleware(registry, { bot, logger: noopLogger });
+    await middleware(fakeContext(bot, fakeMessage("/mute u1 10")), vi.fn());
+    expect(bot.sendText).toHaveBeenLastCalledWith(
+      { scope: "c2c", targetId: "user-1", msgId: "msg-1" },
+      "u1:10",
+    );
+
+    await middleware(fakeContext(bot, fakeMessage("/mute u1")), vi.fn());
+    const calls = (bot.sendText as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    const errorReply = calls.at(-1)?.[1] as string;
+    expect(errorReply).toContain("参数错误");
+    expect(errorReply).toContain("用法：/mute <member> <minutes>");
+  });
+
+  it("exposes scope, groupOpenid, owner and group api on command context", async () => {
+    const registry = new CommandRegistry();
+    let seen: Record<string, unknown> = {};
+    registry.register(
+      defineCommand({
+        name: "ctx",
+        async run(ctx) {
+          seen = {
+            scope: ctx.scope,
+            groupOpenid: ctx.groupOpenid,
+            isOwner: ctx.isOwner,
+            isGroup: ctx.isGroup,
+            group: typeof ctx.group.info,
+          };
+          await ctx.reply("ok");
+        },
+      }),
+    );
+    const bot = fakeBot();
+    const middleware = createCommandMiddleware(registry, { bot, logger: noopLogger, owners: ["user-1"] });
+    const message: QQBotInboundMessage = {
+      ...fakeMessage("/ctx"),
+      kind: "group",
+      groupOpenid: undefined,
+      replyTarget: { scope: "group", targetId: "group-9", msgId: "msg-1" },
+      raw: {} as never,
+    };
+    await middleware(fakeContext(bot, message), vi.fn());
+    expect(seen).toEqual({
+      scope: "group",
+      groupOpenid: "group-9",
+      isOwner: true,
+      isGroup: true,
+      group: "function",
+    });
+  });
 });

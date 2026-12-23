@@ -35,6 +35,7 @@ QQ 官方机器人第三方开发框架与 CLI。基于
 | `@qqbot-kit/plugin-health` | `/healthz`、`/readyz`、`/metrics` |
 | `@qqbot-kit/plugin-scheduler` | cron 定时消息 |
 | `@qqbot-kit/plugin-bing-image` | `/image` 每日 Bing 壁纸 |
+| `@qqbot-kit/plugin-ai` | OpenAI 兼容接口的 AI 对话 |
 | `@qqbot-kit/plugin-fun` | 娱乐工具箱 |
 | `@qqbot-kit/plugin-lab` | 插件能力实验室（测试） |
 | `@qqbot-kit/plugin-lab-sandbox` | 沙箱实验室（测试） |

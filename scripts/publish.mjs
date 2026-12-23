@@ -14,6 +14,7 @@ const order = [
   "@qqbot-kit/plugin-fun",
   "@qqbot-kit/plugin-lab",
   "@qqbot-kit/plugin-lab-sandbox",
+  "@qqbot-kit/plugin-ai",
   "@qqbot-kit/cli",
   "create-qqbot-kit",
 ];

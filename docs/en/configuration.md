@@ -457,6 +457,23 @@ bots: [{
 
 `dataDir` is reserved and not used for storage yet. Use `storage.dir`.
 
+## 10.5 proxy / owners / panels
+
+```ts
+export default defineConfig({
+  owners: ["owner-openid"],
+  proxy: {
+    https: "http://127.0.0.1:7890",
+    noProxy: "localhost,.internal.example",
+  },
+  panels: { autoSync: true, scopes: ["c2c", "group"] },
+});
+```
+
+- `proxy`: string or `{ http, https, all, noProxy }`. Falls back to `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY`. WebSocket and HTTP API use the same proxy; HTTP requests honor `noProxy`.
+- `owners`: sender openids used for `CommandContext.isOwner`.
+- `panels`: sync command panels after startup using command `panel` metadata; `prune` removes managed panels that no longer have commands.
+
 ## 11. Environment variables
 
 | Variable | Description |

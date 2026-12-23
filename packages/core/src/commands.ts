@@ -8,11 +8,34 @@ import type {
 } from "@tencent-connect/qqbot-nodejs";
 import yargsParser from "yargs-parser";
 import { z } from "zod";
+import { GroupApi } from "./group.js";
 import type { Container } from "./container.js";
 import type { Logger } from "./types.js";
 import type { ScopedStorage } from "./storage.js";
 
 export type CommandScope = "c2c" | "group" | "guild" | "dm" | "all";
+
+export type MessageScope = "c2c" | "group" | "guild" | "dm";
+
+export interface PositionalSpec {
+  name: string;
+  type?: "string" | "number" | "boolean";
+  /** Defaults to true for fixed positionals and false for variadic ones. */
+  required?: boolean;
+  variadic?: boolean;
+  integer?: boolean;
+  min?: number;
+  max?: number;
+  description?: string;
+}
+
+export interface CommandPanelMeta {
+  description?: string;
+  onlyAdmin?: boolean;
+  scopes?: import("./panels.js").PanelScope[];
+  /** Extra fields merged into the generated panel item. */
+  item?: Record<string, unknown>;
+}
 
 export interface ParsedCommand {
   name: string;
@@ -28,9 +51,16 @@ export type CommandResult =
 
 export interface CommandContext<Args = unknown, Options = unknown> {
   bot: QQBot;
+  group: GroupApi;
   app?: unknown;
   message: QQBotInboundMessage;
   replyTarget?: ReplyTarget;
+  scope: MessageScope;
+  groupOpenid?: string;
+  senderId: string;
+  isOwner: boolean;
+  isGroup: boolean;
+  isC2C: boolean;
   args: Args;
   options: Options;
   rawArgs: string[];
@@ -56,6 +86,10 @@ export interface CommandDefinition<
   aliases?: string[];
   args?: ArgsSchema;
   options?: OptionsSchema;
+  /** Mixed positional argument specs; parsed and validated before run(). */
+  positionals?: PositionalSpec[];
+  /** Metadata for app.syncPanels(). */
+  panel?: CommandPanelMeta;
   cooldown?: number;
   authorize?: (ctx: CommandContext<unknown, unknown>) => boolean | string | Promise<boolean | string>;
   run: (
@@ -85,6 +119,8 @@ export interface CommandMiddlewareOptions extends CommandRuntime {
   prefixes?: string[];
   unknownCommandReply?: boolean | string;
   catchErrors?: boolean;
+  /** Sender openids treated as owners for CommandContext.isOwner. */
+  owners?: string[];
 }
 
 interface RegisteredCommand {
@@ -124,8 +160,9 @@ export class CommandRegistry {
     for (const command of this.list().filter((item) => !item.hidden)) {
       const names = Array.isArray(command.name) ? command.name : [command.name];
       const aliases = command.aliases?.length ? `（别名：${command.aliases.join(", ")}）` : "";
-      const usage = command.usage ? ` ${command.usage}` : "";
-      lines.push(`  ${prefix}${names[0]}${usage}  ${command.description ?? ""}${aliases}`.trimEnd());
+      const usage = commandUsage(command);
+      const usageText = usage ? ` ${usage}` : "";
+      lines.push(`  ${prefix}${names[0]}${usageText}  ${command.description ?? ""}${aliases}`.trimEnd());
     }
     lines.push(`使用 ${prefix}help <命令> 查看详情。`);
     return lines.join("\n");
@@ -135,11 +172,19 @@ export class CommandRegistry {
     const command = this.get(name);
     if (!command) return undefined;
     const names = Array.isArray(command.name) ? command.name : [command.name];
+    const usage = commandUsage(command);
     const lines = [
-      `${prefix}${names[0]}${command.usage ? ` ${command.usage}` : ""}`,
+      `${prefix}${names[0]}${usage ? ` ${usage}` : ""}`,
       command.description ?? "",
     ];
     if (command.aliases?.length) lines.push(`别名：${command.aliases.join(", ")}`);
+    if (command.positionals?.length) {
+      for (const spec of command.positionals) {
+        lines.push(
+          `  ${spec.variadic ? `${spec.name}...` : spec.name}${spec.type && spec.type !== "string" ? ` (${spec.type})` : ""}${spec.required === false ? " [可选]" : ""}${spec.description ? ` — ${spec.description}` : ""}`,
+        );
+      }
+    }
     if (command.args) lines.push(`参数：${Object.keys(command.args.shape).join(", ")}`);
     if (command.options) lines.push(`选项：${Object.keys(command.options.shape).join(", ")}`);
     return lines.filter(Boolean).join("\n");
@@ -180,6 +225,59 @@ function positionalToObject(keys: string[], positional: unknown[]): Record<strin
   return out;
 }
 
+export function commandUsage(command: CommandDefinition<any, any>): string | undefined {
+  if (command.usage) return command.usage;
+  if (!command.positionals?.length) return undefined;
+  return command.positionals
+    .map((spec) => {
+      const name = spec.variadic ? `${spec.name}...` : spec.name;
+      const required = spec.required ?? !spec.variadic;
+      return required ? `<${name}>` : `[${name}]`;
+    })
+    .join(" ");
+}
+
+function coercePositional(spec: PositionalSpec, raw: string): unknown {
+  const type = spec.type ?? "string";
+  if (type === "string") return raw;
+  if (type === "number") {
+    if (raw.trim() === "") throw new Error(`${spec.name} 需要数字`);
+    const value = Number(raw);
+    if (!Number.isFinite(value)) throw new Error(`${spec.name} 需要数字，收到：${raw}`);
+    if (spec.integer && !Number.isInteger(value)) throw new Error(`${spec.name} 需要整数，收到：${raw}`);
+    if (spec.min !== undefined && value < spec.min) throw new Error(`${spec.name} 不能小于 ${spec.min}`);
+    if (spec.max !== undefined && value > spec.max) throw new Error(`${spec.name} 不能大于 ${spec.max}`);
+    return value;
+  }
+  const lower = raw.toLowerCase();
+  if (["true", "1", "yes", "y", "on"].includes(lower)) return true;
+  if (["false", "0", "no", "n", "off"].includes(lower)) return false;
+  throw new Error(`${spec.name} 需要布尔值，收到：${raw}`);
+}
+
+function parsePositionals(specs: PositionalSpec[], raw: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  let index = 0;
+  for (const spec of specs) {
+    const required = spec.required ?? !spec.variadic;
+    if (spec.variadic) {
+      const rest = raw.slice(index);
+      if (required && rest.length === 0) throw new Error(`缺少参数 <${spec.name}>`);
+      out[spec.name] = rest.map((value) => coercePositional(spec, value));
+      index = raw.length;
+      continue;
+    }
+    const value = raw[index];
+    if (value === undefined) {
+      if (required) throw new Error(`缺少参数 <${spec.name}>`);
+      continue;
+    }
+    out[spec.name] = coercePositional(spec, value);
+    index += 1;
+  }
+  return out;
+}
+
 function replyForMessage(bot: QQBot, message: QQBotInboundMessage, content: string): Promise<MessageResponse | void> {
   if (message.kind === "c2c" || message.kind === "group") {
     const target = message.replyTarget;
@@ -208,6 +306,7 @@ export function createCommandMiddleware(
 ): Middleware {
   const prefixes = normalizePrefixes(options.prefixes);
   const catchErrors = options.catchErrors ?? true;
+  const owners = new Set(options.owners ?? []);
   const cooldowns = new Map<string, number>();
 
   return async (ctx: MiddlewareContext, next) => {
@@ -263,7 +362,9 @@ export function createCommandMiddleware(
     let args: unknown;
     let commandOptions: unknown;
     try {
-      if (command.args) {
+      if (command.positionals) {
+        args = parsePositionals(command.positionals, parsed._.map(String));
+      } else if (command.args) {
         args = command.args.parse(positionalToObject(Object.keys(command.args.shape), parsed._));
       } else {
         args = parsed._.map(String);
@@ -276,16 +377,28 @@ export function createCommandMiddleware(
     } catch (error) {
       const messageText =
         error instanceof z.ZodError ? z.prettifyError(error) : error instanceof Error ? error.message : String(error);
-      await replyForMessage(options.bot, message, `参数错误：${messageText}`);
+      const usage = commandUsage(command);
+      const usageLine = usage ? `\n用法：${parsedPrefix.prefix}${rawName} ${usage}` : "";
+      await replyForMessage(options.bot, message, `参数错误：${messageText}${usageLine}`);
       ctx.stop("invalid-args");
       return;
     }
 
+    const scope = message.kind as MessageScope;
+    const groupOpenid =
+      message.groupOpenid ?? (message.replyTarget?.scope === "group" ? message.replyTarget.targetId : undefined);
     const commandContext: CommandContext = {
       bot: options.bot,
+      group: options.bot.group ?? new GroupApi(options.bot),
       app: options.app,
       message,
       replyTarget: message.replyTarget,
+      scope,
+      groupOpenid,
+      senderId: message.senderId,
+      isOwner: owners.has(message.senderId),
+      isGroup: scope === "group",
+      isC2C: scope === "c2c",
       args,
       options: commandOptions,
       rawArgs: tokens,

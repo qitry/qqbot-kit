@@ -15,6 +15,7 @@ A third-party framework and CLI for QQ official bots. Install the latest release
 | `@qqbot-kit/plugin-health` | Health checks and metrics |
 | `@qqbot-kit/plugin-scheduler` | Cron messages |
 | `@qqbot-kit/plugin-bing-image` | `/image` daily Bing wallpaper |
+| `@qqbot-kit/plugin-ai` | OpenAI-compatible AI chat |
 | `@qqbot-kit/plugin-fun` | Entertainment toolbox |
 | `@qqbot-kit/plugin-lab` | Plugin capability lab (test) |
 | `@qqbot-kit/plugin-lab-sandbox` | Sandbox lab (test) |
@@ -63,6 +64,7 @@ Start with the [plugin development overview](./plugin-development/README.md).
 | [Sandbox](./sandbox.md) | Child process, permissions, network allowlist, limits | Authors/ops |
 | [Deployment](./deployment.md) | Docker, systemd, health, logs, security, upgrades | Ops |
 | [API coverage](./api-coverage.md) | Endpoints, CLI, permissions, limits | Developers |
+| [Tutorial: AI group admin bot](./guides/ai-group-admin.md) | Build from scratch, group admin, panels, production | Everyone |
 
 Machine-readable API matrix: [`../api-coverage.json`](../api-coverage.json).
 

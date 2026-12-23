@@ -66,6 +66,57 @@ export type { EventHandler } from "./events.js";
 export { InboundDeduper } from "./dedupe.js";
 export type { InboundDeduperOptions } from "./dedupe.js";
 
+export { applyProxy, resolveProxyConfig } from "./proxy.js";
+export type { ProxyConfig, ProxyHandle, ProxySetting, ResolvedProxyConfig } from "./proxy.js";
+
+export {
+  QQBotKitApiError,
+  PermissionDeniedError,
+  RateLimitError,
+  WhitelistRequiredError,
+  classifyApiError,
+  toActionableApiError,
+} from "./errors.js";
+export type { ActionableApiErrorOptions, ApiErrorKind } from "./errors.js";
+
+export { GroupApi, attachGroupApi } from "./group.js";
+export type {
+  GroupApproveOptions,
+  GroupBlacklist,
+  GroupInfo,
+  GroupJoinRequest,
+  GroupJoinRequestPage,
+  GroupMember,
+  GroupMemberPage,
+  GroupMuteEntry,
+  GroupMuteSetting,
+  GroupPaginationOptions,
+} from "./group.js";
+
+export { parseInteraction } from "./interaction.js";
+export type {
+  InteractionScope,
+  ParsedC2CInteraction,
+  ParsedGroupInteraction,
+  ParsedGuildInteraction,
+  ParsedInteraction,
+  ParsedInteractionBase,
+} from "./interaction.js";
+
+export { buildKeyboard, confirm, decodeButtonData, encodeButtonData, sendButtons } from "./buttons.js";
+export type { ButtonRow, ButtonSpec, ButtonStyle, ConfirmOptions, ConfirmResult } from "./buttons.js";
+
+export { PanelSyncer } from "./panels.js";
+export type {
+  PanelItem,
+  PanelPayload,
+  PanelRecord,
+  PanelScope,
+  PanelSyncOptions,
+  PanelSyncResult,
+  PanelSyncerOptions,
+} from "./panels.js";
+
 export { createLogger, noopLogger } from "./logger.js";
 
 export { createStorage } from "./storage.js";
@@ -79,6 +130,7 @@ export type { Target, TargetScope } from "./target.js";
 
 export {
   CommandRegistry,
+  commandUsage,
   createCommandMiddleware,
   defineCommand,
 } from "./commands.js";
@@ -86,9 +138,12 @@ export type {
   CommandContext,
   CommandDefinition,
   CommandMiddlewareOptions,
+  CommandPanelMeta,
   CommandResult,
   CommandScope,
+  MessageScope,
   ParsedCommand,
+  PositionalSpec,
 } from "./commands.js";
 
 export {

@@ -157,6 +157,25 @@ await c.bot.acknowledgeInteraction(eventId, 0, { toast: "已收到" });
 
 `code` 为 0 表示成功。需要在平台超时前调用。
 
+按钮和确认流程可以直接用 core 的 helper：
+
+```ts
+import { confirm, sendButtons } from "@qqbot-kit/core";
+
+await sendButtons(c.bot, c.replyTarget!, "请选择", [
+  [{ label: "签到", style: "primary", data: "checkin" }],
+], { markdown: true });
+
+const result = await confirm(c.bot, c.replyTarget!, {
+  content: "确定继续吗？",
+  markdown: true,
+  timeoutMs: 30_000,
+});
+if (result.confirmed) { /* ... */ }
+```
+
+`confirm()` 会等待匹配的交互事件、自动 ack、处理超时和并发请求。
+
 ## 12. 原始 API
 
 需要发送 SDK 未封装的消息类型时，用 `bot.api`：

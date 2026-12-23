@@ -200,6 +200,15 @@ process.once("SIGTERM", () => void app.stop());
 
 The runtime deduplicates inbound events by message ID, interaction eventId, and raw event eventId (10 minutes, up to 5000 entries) before commands and plugins run. The QQ gateway is still at-least-once, so keep side effects idempotent as described in [Best Practices](./plugin-development/best-practices.md).
 
+### Group API, buttons and panels
+
+- `bot.group` / `ctx.group`: `info`, `botState`, `members`, `member`, `removeMembers`, `kick`, `joinRequests`, `approveJoin`, `blacklist`, `blacklistAdd`, `blacklistRemove`, `muteList`, `mute`, `unmute`, and join-strategy methods.
+- `CommandContext` also exposes `scope`, `groupOpenid`, `senderId`, `isOwner`, `isGroup`, `isC2C`.
+- `parseInteraction(event)` returns a scene-discriminated union (`c2c` / `group` / `guild`); `bot:interaction` payloads also include `interaction`.
+- `sendButtons()` / `confirm()` / `buildKeyboard()` build Markdown button messages and confirmation flows.
+- `app.syncPanels()` syncs command panels from command `panel` metadata; commands can declare mixed `positionals` with generated usage.
+- `classifyApiError()` maps API failures to `WhitelistRequiredError`, `PermissionDeniedError`, `RateLimitError`, and other errors with hints.
+
 ## 4. DI container
 
 ```ts

@@ -304,6 +304,31 @@ Sandbox capability lab covering sandbox commands, storage, events, `fetch` allow
 qqbot plugin add @qqbot-kit/plugin-lab-sandbox --yes
 ```
 
+### plugin-ai
+
+OpenAI-compatible AI chat plugin for private and group chats:
+
+```bash
+qqbot plugin add @qqbot-kit/plugin-ai --yes
+```
+
+```ts
+plugins: {
+  options: {
+    "@qqbot-kit/plugin-ai": {
+      baseURL: "https://api.openai.com/v1",
+      apiKey: "${OPENAI_API_KEY}",
+      model: "gpt-4o-mini",
+      systemPrompt: "You are a friendly group chat assistant.",
+      maxHistory: 20,
+      contextScope: "group",
+    },
+  },
+}
+```
+
+Private chats reply directly; group chats only handle @ mentions by default (`requireMention`). History is stored in `ctx.storage` per group or user, with `/ai reset` and `/ai status`.
+
 ## 9. Local development
 
 ```bash

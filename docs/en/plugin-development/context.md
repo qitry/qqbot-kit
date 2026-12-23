@@ -8,6 +8,7 @@
 |---|---|---|---|---|
 | `ctx.app` | `unknown` | App instance | App instance | `{ cwd }` |
 | `ctx.bot` | `QQBot \| undefined` | `undefined` | Current bot | Bot proxy |
+| `ctx.group` | `GroupApi \| undefined` | `undefined` | Current bot's group API | Available via `ctx.bot.group` |
 | `ctx.container` | `Container` | Root container | Bot child container | Throws |
 | `ctx.logger` | `Logger` | Yes | Yes | IPC proxy |
 | `ctx.config` | `Record<string, unknown>` | Parsed config | Parsed config | Same |

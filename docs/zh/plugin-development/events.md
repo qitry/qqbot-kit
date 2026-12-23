@@ -86,7 +86,7 @@ ctx.events.on("bot:interaction", async ({ bot, event, ctx }) => {
 });
 ```
 
-交互事件来自按钮、菜单等回调。`ctx` 中有 `eventId` 和 `replyTarget`，但类型是 `unknown`，需要断言。
+交互事件来自按钮、菜单等回调。`ctx` 中有 `eventId` 和 `replyTarget`，但类型是 `unknown`，需要断言。事件 payload 还提供 `interaction`（`parseInteraction(event)` 的结果），按 `c2c` / `group` / `guild` 区分并带 `groupOpenid`、`userOpenid`、`buttonData` 等字段。
 
 处理完成后应尽快确认，避免平台超时。
 

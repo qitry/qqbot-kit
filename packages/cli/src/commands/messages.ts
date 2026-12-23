@@ -3,14 +3,18 @@ import { createWriteStream } from "node:fs";
 import { appendFile } from "node:fs/promises";
 import {
   MediaFileType,
+  createApp,
   parseTarget,
+  type PanelScope,
   type QQBot,
   type ReplyTarget,
   type Target,
 } from "@qqbot-kit/core";
 import {
+  cliLogger,
   createBotContext,
   globalOptions,
+  loadProject,
   readJsonFile,
   readStdin,
   type BotContext,
@@ -593,6 +597,47 @@ export function registerMessageCommands(program: Command): void {
         await context.bot.api.delete(`/v2/panels/${panelId}`);
         if (globals.json) printJson({ ok: true, data: { panelId } });
         else printSuccess(`已删除面板 ${panelId}`);
+      } catch (error) {
+        handleCliError(error);
+      }
+    });
+
+  panel
+    .command("sync")
+    .description("按命令注册的面板元数据同步指令面板")
+    .option("--scope <scopes>", "逗号分隔的面板范围", "c2c,group")
+    .option("--prune", "删除没有命令的自有面板")
+    .option("--dry-run", "只显示将要执行的变更")
+    .action(async (options, command: Command) => {
+      const globals = globalOptions(command);
+      try {
+        const loaded = await loadProject(command, globals);
+        const app = await createApp({ config: loaded.config, cwd: loaded.root, logger: cliLogger(globals) });
+        try {
+          const scopes = parseCsv(options.scope) as PanelScope[];
+          const results = await app.syncPanels({
+            bot: globals.bot,
+            scopes,
+            prune: Boolean(options.prune),
+            dryRun: Boolean(options.dryRun),
+          });
+          if (globals.json) {
+            printJson({ ok: true, data: results });
+            return;
+          }
+          printTable(
+            ["机器人", "范围", "动作", "面板", "条目"],
+            results.map((item) => [
+              item.bot,
+              item.scope,
+              item.action,
+              item.panelId ?? "-",
+              item.itemCount,
+            ]),
+          );
+        } finally {
+          await app.stop();
+        }
       } catch (error) {
         handleCliError(error);
       }

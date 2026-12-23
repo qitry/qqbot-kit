@@ -33,6 +33,7 @@ Install the latest release
 | `@qqbot-kit/plugin-health` | Health and metrics |
 | `@qqbot-kit/plugin-scheduler` | Cron messages |
 | `@qqbot-kit/plugin-bing-image` | `/image` daily Bing wallpaper |
+| `@qqbot-kit/plugin-ai` | OpenAI-compatible AI chat |
 | `@qqbot-kit/plugin-fun` | Entertainment toolbox |
 | `@qqbot-kit/plugin-lab` | Plugin capability lab (test) |
 | `@qqbot-kit/plugin-lab-sandbox` | Sandbox lab (test) |

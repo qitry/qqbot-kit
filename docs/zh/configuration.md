@@ -567,6 +567,23 @@ bots: [{
 
 预留字段，当前版本未用于存储路径。存储路径请使用 `storage.dir`。
 
+## 10.5 proxy / owners / panels
+
+```ts
+export default defineConfig({
+  owners: ["owner-openid"],
+  proxy: {
+    https: "http://127.0.0.1:7890",
+    noProxy: "localhost,.internal.example",
+  },
+  panels: { autoSync: true, scopes: ["c2c", "group"] },
+});
+```
+
+- `proxy`：支持字符串或 `{ http, https, all, noProxy }`，未配置时读取 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY`。WebSocket 与 HTTP API 共用同一代理；HTTP 请求遵守 `noProxy`。
+- `owners`：`CommandContext.isOwner` 使用的发送者 openid 列表。
+- `panels`：启动完成后按命令的 `panel` 元数据同步指令面板；`prune` 会删除没有命令的自有面板。
+
 ## 11. 环境变量
 
 | 变量 | 说明 |

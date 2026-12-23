@@ -139,6 +139,29 @@ export default defineCommand({
 });
 ```
 
+### 混合位置参数（推荐）
+
+需要数字、可选参数或变长尾巴时，用 `positionals`：
+
+```ts
+export default defineCommand({
+  name: "mute",
+  positionals: [
+    { name: "member", description: "成员 openid" },
+    { name: "minutes", type: "number", integer: true, min: 1 },
+    { name: "reason", variadic: true, required: false },
+  ],
+  panel: { description: "禁言成员", onlyAdmin: true, scopes: ["group"] },
+  async run(c) {
+    // c.args = { member, minutes, reason: string[] }
+  },
+});
+```
+
+- 支持 `type: "string" | "number" | "boolean"`、`required`、`variadic`、`integer`、`min`、`max`。
+- 缺参或类型错误会自动回复用法，例如 `用法：/mute <member> <minutes> [reason...]`。
+- `panel` 元数据供 `app.syncPanels()` / `qqbot panel sync` 使用。
+
 ## 4. 选项
 
 `options` 也是 zod object：
@@ -244,9 +267,15 @@ await c.reply("pong");
 | 字段 | 说明 |
 |---|---|
 | `c.bot` | 当前 Bot |
+| `c.group` | 群管 API（`info`、`members`、`mute`、`blacklistAdd` 等） |
 | `c.app` | App 实例 |
 | `c.message` | 入站消息 |
 | `c.replyTarget` | 回复目标 |
+| `c.scope` | `c2c` / `group` / `guild` / `dm` |
+| `c.groupOpenid` | 群消息的群 openid（带 replyTarget 兜底） |
+| `c.senderId` | 发送者 openid |
+| `c.isOwner` | 是否在顶层 `owners` 中 |
+| `c.isGroup` / `c.isC2C` | 场景便捷判断 |
 | `c.args` | 位置参数解析结果 |
 | `c.options` | 选项解析结果 |
 | `c.rawArgs` | 原始 token 数组 |

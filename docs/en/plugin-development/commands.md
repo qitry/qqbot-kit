@@ -109,6 +109,29 @@ export default defineCommand({
 });
 ```
 
+### Mixed positionals (recommended)
+
+Use `positionals` for numbers, optional args, or variadic tails:
+
+```ts
+export default defineCommand({
+  name: "mute",
+  positionals: [
+    { name: "member", description: "member openid" },
+    { name: "minutes", type: "number", integer: true, min: 1 },
+    { name: "reason", variadic: true, required: false },
+  ],
+  panel: { description: "Mute member", onlyAdmin: true, scopes: ["group"] },
+  async run(c) {
+    // c.args = { member, minutes, reason: string[] }
+  },
+});
+```
+
+- Supports `type: "string" | "number" | "boolean"`, `required`, `variadic`, `integer`, `min`, `max`.
+- Missing/invalid args reply with usage, e.g. `用法：/mute <member> <minutes> [reason...]`.
+- `panel` metadata is consumed by `app.syncPanels()` / `qqbot panel sync`.
+
 ## 4. Options
 
 ```ts
@@ -170,9 +193,15 @@ await c.reply("pong");
 | Field | Description |
 |---|---|
 | `c.bot` | Current bot |
+| `c.group` | Group API (`info`, `members`, `mute`, `blacklistAdd`, ...) |
 | `c.app` | App instance |
 | `c.message` | Inbound message |
 | `c.replyTarget` | Reply target |
+| `c.scope` | `c2c` / `group` / `guild` / `dm` |
+| `c.groupOpenid` | Group openid with replyTarget fallback |
+| `c.senderId` | Sender openid |
+| `c.isOwner` | Whether sender is in top-level `owners` |
+| `c.isGroup` / `c.isC2C` | Scope shortcuts |
 | `c.args` | Parsed positional args |
 | `c.options` | Parsed options |
 | `c.rawArgs` | Raw token array |
