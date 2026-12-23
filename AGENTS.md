@@ -63,7 +63,7 @@ QQ 官方机器人第三方开发框架与 CLI。CLI 与运行时均使用 Node.
 
 ## 当前版本
 
-`core 0.1.5`，CLI 与 health `0.1.4`，lab-sandbox `0.1.1`，其余包 `0.1.3`（fun / lab `0.1.0`）。发布使用 `node scripts/publish.mjs`，需要 npm OTP。
+`core 0.1.6`，CLI `0.1.5`，health `0.1.4`，lab-sandbox `0.1.1`，ai `0.1.0`，其余包 `0.1.3`（fun / lab `0.1.0`）。发布使用 `node scripts/publish.mjs`，需要 npm OTP。
 
 ## 已知边界
 

@@ -1,3 +1,22 @@
+# 发布 core 0.1.6 / cli 0.1.5 / plugin-ai 0.1.0
+
+## 内容
+
+- core：`bot.group` / `ctx.group` 群管 API、命令 `positionals` 与 usage 提示、`owners` / `isOwner`、交互事件场景判别类型、按钮与 `confirm()` helper、`app.syncPanels()`、API 错误可操作化、HTTP/WebSocket 代理。
+- cli：`qqbot build` / `qqbot start` 链路修复与明确报错、`qqbot panel sync`、群管命令复用 `GroupApi`。
+- 新增 `@qqbot-kit/plugin-ai`：OpenAI 兼容接口的私聊/群聊 AI 对话。
+- 文档：配置/运行时/插件/插件开发文档更新，新增中英文《10 分钟搭一个 AI 群管机器人》教程。
+
+## 发布
+
+```bash
+node scripts/publish.mjs
+```
+
+脚本会跳过版本未变化的包，发布 core 0.1.6、plugin-ai 0.1.0、cli 0.1.5。
+
+---
+
 # 发布 0.1.5（core）/ 0.1.4（cli、health）/ 0.1.1（lab-sandbox）
 
 ## 内容
