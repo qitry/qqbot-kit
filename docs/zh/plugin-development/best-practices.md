@@ -91,7 +91,9 @@ try {
 
 ### 幂等
 
-消息可能重复投递。对写操作做去重：
+QQ 网关是至少一次投递：断线重连、RESUME 重放或平台重试都可能重复推送同一条事件。
+
+框架会在事件进入命令和插件前，按消息 ID、交互 eventId、原始事件 eventId 做入站去重（默认 10 分钟、最多 5000 条），重复事件直接丢弃并记录 debug 日志。但跨重启、外部写操作重试等仍可能重复执行，插件应自己保证幂等：
 
 ```ts
 const seen = new Set<string>();
@@ -99,7 +101,7 @@ if (seen.has(c.message.messageId)) return;
 seen.add(c.message.messageId);
 ```
 
-或用存储记录处理过的消息 ID（设置 TTL）。
+需要跨重启去重时用 `ctx.storage` 记录处理过的消息 ID 并设置 TTL。不要依赖内存去重掩盖多进程问题：同一项目只运行一个 `qqbot start` 进程，用 SIGINT/SIGTERM 退出，让 CLI 把信号转发给子进程并优雅停止。
 
 ### 不要在 apply 中阻塞
 

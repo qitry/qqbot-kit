@@ -13,6 +13,7 @@ import {
   type Middleware,
   type QQBot,
 } from "@tencent-connect/qqbot-nodejs";
+import type { InboundDeduper } from "./dedupe.js";
 import type { ScopedStorage } from "./storage.js";
 import type { Logger, MiddlewareConfig } from "./types.js";
 
@@ -28,6 +29,26 @@ export interface PresetRuntime {
   app: unknown;
   logger: Logger;
   storage?: ScopedStorage;
+}
+
+/**
+ * Drops duplicate inbound messages before any preset, command or plugin
+ * middleware runs. Duplicates are matched by the platform message ID and
+ * logged at debug level.
+ */
+export function createDedupeMiddleware(dedupe: InboundDeduper, logger: Logger): Middleware {
+  return async (ctx, next) => {
+    const id = ctx.message.messageId ?? ctx.message.replyTarget?.msgId;
+    if (id) {
+      if (!dedupe.accept(`message:${id}`)) {
+        logger.debug?.("duplicate message dropped", { messageId: id });
+        ctx.stop("deduplication");
+        return;
+      }
+      ctx.state.__qqbotDeduped = true;
+    }
+    await next();
+  };
 }
 
 export function createMiddlewarePreset(

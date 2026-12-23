@@ -146,11 +146,86 @@ export async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8").trim();
 }
 
-export async function run(command: string, args: string[], cwd: string): Promise<number> {
+export interface RunOptions {
+  /** Forward parent termination signals to the child. Defaults to true. */
+  forwardSignals?: boolean;
+  /** Time to wait after forwarding a signal before forcing SIGKILL. Defaults to 5000ms. */
+  killTimeoutMs?: number;
+}
+
+function exitCodeForSignal(signal: NodeJS.Signals): number {
+  const numbers: Partial<Record<NodeJS.Signals, number>> = {
+    SIGHUP: 1,
+    SIGINT: 2,
+    SIGQUIT: 3,
+    SIGKILL: 9,
+    SIGTERM: 15,
+  };
+  return 128 + (numbers[signal] ?? 0);
+}
+
+export async function run(
+  command: string,
+  args: string[],
+  cwd: string,
+  options: RunOptions = {},
+): Promise<number> {
   return new Promise((resolvePromise, reject) => {
     const child = spawn(command, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
-    child.on("error", reject);
-    child.on("close", (code) => resolvePromise(code ?? 1));
+    const forwardSignals = options.forwardSignals !== false;
+    const killTimeoutMs = options.killTimeoutMs ?? 5000;
+    const signalHandlers: Array<[NodeJS.Signals, () => void]> = [];
+    let killTimer: NodeJS.Timeout | undefined;
+    let forwarded = false;
+
+    const killChild = () => {
+      if (child.exitCode === null && child.signalCode === null) {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          // Child may already be gone.
+        }
+      }
+    };
+    const onParentExit = () => killChild();
+
+    const cleanup = () => {
+      for (const [signal, handler] of signalHandlers) process.off(signal, handler);
+      process.off("exit", onParentExit);
+      if (killTimer) clearTimeout(killTimer);
+    };
+
+    if (forwardSignals) {
+      for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+        const handler = () => {
+          if (forwarded) {
+            // Second signal: stop waiting for a graceful child exit.
+            if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+            return;
+          }
+          forwarded = true;
+          if (child.exitCode === null && child.signalCode === null) child.kill(signal);
+          killTimer = setTimeout(() => {
+            if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+          }, killTimeoutMs);
+          killTimer.unref?.();
+        };
+        signalHandlers.push([signal, handler]);
+        process.on(signal, handler);
+      }
+      process.once("exit", onParentExit);
+    }
+
+    child.on("error", (error) => {
+      cleanup();
+      reject(error);
+    });
+    child.on("close", (code, signal) => {
+      cleanup();
+      if (code !== null) resolvePromise(code);
+      else if (signal) resolvePromise(exitCodeForSignal(signal));
+      else resolvePromise(1);
+    });
   });
 }
 

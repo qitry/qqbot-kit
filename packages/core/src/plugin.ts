@@ -248,6 +248,11 @@ export class PluginManager {
         continue;
       }
 
+      // Skip plugins owned by another scope before importing them: bot-scope
+      // managers otherwise imported and config-validated every app-scope
+      // plugin just to discard it, running module top-level side effects twice.
+      if (this.options.scope && pluginScope(info.manifest) !== this.options.scope) continue;
+
       checkCoreCompatibility(info.name, info.manifest, this.options.coreVersion);
 
       const jiti = createJiti(import.meta.url, { interopDefault: true });

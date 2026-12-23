@@ -89,7 +89,9 @@ Do not expose stack traces to users.
 
 ### Idempotency
 
-Messages may be delivered twice:
+The QQ gateway is at-least-once: reconnects, RESUME replays, and platform retries can push the same event again.
+
+The framework deduplicates inbound events before commands and plugins run, keyed by message ID, interaction eventId, or raw event eventId (10 minutes, up to 5000 entries). Duplicates are dropped and logged at debug level. Side effects can still repeat across restarts or external retries, so handlers should stay idempotent:
 
 ```ts
 const seen = new Set<string>();
@@ -97,7 +99,7 @@ if (seen.has(c.message.messageId)) return;
 seen.add(c.message.messageId);
 ```
 
-Or store processed IDs with a TTL.
+For cross-restart deduplication, store processed IDs in `ctx.storage` with a TTL. Do not use in-memory deduplication to hide multiple processes: run a single `qqbot start` process per project and stop it with SIGINT/SIGTERM so the CLI forwards the signal to the child and shuts down gracefully.
 
 ### Keep apply fast
 

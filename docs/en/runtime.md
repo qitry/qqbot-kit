@@ -179,7 +179,7 @@ await app.stop();
 
 Order:
 
-1. Stop bots.
+1. Stop bots and clear persisted gateway sessions.
 2. Stop bot scope plugins in reverse.
 3. Stop app scope plugins in reverse.
 4. Flush storage.
@@ -193,6 +193,12 @@ Errors are logged and do not block other cleanup.
 process.once("SIGINT", () => void app.stop());
 process.once("SIGTERM", () => void app.stop());
 ```
+
+`qqbot start` and `qqbot dev` forward SIGINT / SIGTERM / SIGHUP to the child process and wait for a graceful exit. Do not kill the CLI parent and leave an orphan child behind: multiple processes connected to the same bot receive duplicate events.
+
+### Inbound deduplication
+
+The runtime deduplicates inbound events by message ID, interaction eventId, and raw event eventId (10 minutes, up to 5000 entries) before commands and plugins run. The QQ gateway is still at-least-once, so keep side effects idempotent as described in [Best Practices](./plugin-development/best-practices.md).
 
 ## 4. DI container
 

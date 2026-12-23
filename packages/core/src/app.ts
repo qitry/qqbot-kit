@@ -15,10 +15,11 @@ import { CommandRegistry, createCommandMiddleware, type CommandDefinition } from
 import { loadConfig, normalizeBots, type LoadedConfig } from "./config.js";
 import { Container, CORE_SERVICES, token } from "./container.js";
 import { resolveCredentials } from "./credentials.js";
+import { InboundDeduper } from "./dedupe.js";
 import { EventBus } from "./events.js";
 import { resolveIntents } from "./intents.js";
 import { createLogger } from "./logger.js";
-import { createMiddlewarePreset } from "./middleware.js";
+import { createDedupeMiddleware, createMiddlewarePreset } from "./middleware.js";
 import { PluginManager, createMiddlewareRegistry, type MiddlewareRegistry } from "./plugin.js";
 import { createStorage, type StorageService } from "./storage.js";
 import type {
@@ -246,8 +247,9 @@ export class App {
         ready: false,
       };
 
-      this.applyMiddleware(runtime);
-      this.wireEvents(runtime);
+      const dedupe = new InboundDeduper();
+      this.applyMiddleware(runtime, dedupe);
+      this.wireEvents(runtime, dedupe);
       await runtime.plugins.load(this.config.plugins?.entries ?? []);
       this.loadedPlugins.push(...runtime.plugins.list);
       this.bots.push(runtime);
@@ -257,7 +259,8 @@ export class App {
     return this;
   }
 
-  private applyMiddleware(runtime: BotRuntime): void {
+  private applyMiddleware(runtime: BotRuntime, dedupe: InboundDeduper): void {
+    runtime.bot.use(createDedupeMiddleware(dedupe, this.logger));
     const preset = createMiddlewarePreset(this.config.middleware, {
       bot: runtime.bot,
       app: this,
@@ -279,7 +282,7 @@ export class App {
     );
   }
 
-  private wireEvents(runtime: BotRuntime): void {
+  private wireEvents(runtime: BotRuntime, dedupe: InboundDeduper): void {
     const { bot, config } = runtime;
     const markReady = () => {
       if (runtime.ready) return;
@@ -306,12 +309,30 @@ export class App {
       void this.events.emit("bot:error", { app: this, bot, config, error });
     });
     bot.on("message", (ctx, message) => {
+      // The dedupe middleware normally handles this before any command or
+      // plugin runs; keep a fallback for direct emit paths.
+      if (!ctx.state?.__qqbotDeduped) {
+        const id = message.messageId ?? message.replyTarget?.msgId;
+        if (id && !dedupe.accept(`message:${id}`)) {
+          this.logger.debug?.("duplicate message dropped", { bot: config.alias, messageId: id });
+          return;
+        }
+      }
       void this.events.emit("bot:message", { app: this, bot, config, message, ctx });
     });
     bot.on("interaction", (ctx, event) => {
+      const id = (ctx as { eventId?: string } | undefined)?.eventId ?? (event as { id?: string } | undefined)?.id;
+      if (id && !dedupe.accept(`interaction:${id}`)) {
+        this.logger.debug?.("duplicate interaction dropped", { bot: config.alias, eventId: id });
+        return;
+      }
       void this.events.emit("bot:interaction", { app: this, bot, config, event, ctx });
     });
     bot.on("rawEvent", (event) => {
+      if (event.eventId && !dedupe.accept(`raw:${event.eventId}`)) {
+        this.logger.debug?.("duplicate raw event dropped", { bot: config.alias, eventId: event.eventId });
+        return;
+      }
       void this.events.emit("bot:raw", { app: this, bot, config, event });
     });
   }
@@ -370,6 +391,9 @@ export class App {
     for (const runtime of this.bots) {
       try {
         runtime.bot.stop();
+        // Graceful shutdown ends this session explicitly; the next start will
+        // IDENTIFY a fresh session instead of RESUMEing a stale server-side one.
+        if (this.started) this.storage.sessionPersistence(runtime.bot.accountId).clear();
       } catch (error) {
         this.logger.error("bot stop failed", { bot: runtime.config.alias, error: String(error) });
       }

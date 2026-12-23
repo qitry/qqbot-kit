@@ -107,6 +107,58 @@ describe("plugin manager", () => {
     expect(commands.get("exports-ping")).toBeDefined();
   });
 
+  it("only imports plugins that match the manager scope", async () => {
+    const makePlugin = async (name: string, scope: "app" | "bot") => {
+      const pluginDir = join(dir, name);
+      await mkdir(pluginDir, { recursive: true });
+      await writeFile(
+        join(pluginDir, "package.json"),
+        JSON.stringify({
+          name,
+          version: "1.0.0",
+          type: "module",
+          main: "index.js",
+          qqbot: { scope },
+        }),
+      );
+      await writeFile(
+        join(pluginDir, "index.js"),
+        `globalThis.__qqbotImports = (globalThis.__qqbotImports ?? 0) + 1;
+globalThis.__qqbotApplies = (globalThis.__qqbotApplies ?? 0) + 1;
+export default { name: ${JSON.stringify(name)}, apply() {} };
+`,
+      );
+      return `./${name}`;
+    };
+
+    const appEntry = await makePlugin("scope-app-plugin", "app");
+    const botEntry = await makePlugin("scope-bot-plugin", "bot");
+    const makeManager = (scope: "app" | "bot") =>
+      new PluginManager({
+        cwd: dir,
+        container: new Container(),
+        logger: noopLogger,
+        commands: new CommandRegistry(),
+        events: new EventBus(),
+        storage: createStorage({ driver: "memory" }),
+        middleware: createMiddlewareRegistry(),
+        config: { bots: [] },
+        app: {},
+        coreVersion: "0.1.4",
+        scope,
+      });
+
+    try {
+      await makeManager("app").load([appEntry, botEntry]);
+      await makeManager("bot").load([appEntry, botEntry]);
+      expect((globalThis as { __qqbotImports?: number }).__qqbotImports).toBe(2);
+      expect((globalThis as { __qqbotApplies?: number }).__qqbotApplies).toBe(2);
+    } finally {
+      delete (globalThis as { __qqbotImports?: number }).__qqbotImports;
+      delete (globalThis as { __qqbotApplies?: number }).__qqbotApplies;
+    }
+  });
+
   it("rejects a missing plugin", async () => {
     const manager = new PluginManager({
       cwd: dir,

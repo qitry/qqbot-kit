@@ -63,6 +63,9 @@ export type { Factory, Lifetime, Token } from "./container.js";
 export { EventBus } from "./events.js";
 export type { EventHandler } from "./events.js";
 
+export { InboundDeduper } from "./dedupe.js";
+export type { InboundDeduperOptions } from "./dedupe.js";
+
 export { createLogger, noopLogger } from "./logger.js";
 
 export { createStorage } from "./storage.js";
@@ -100,7 +103,7 @@ export type {
   PluginManagerOptions,
 } from "./plugin.js";
 
-export { createMiddlewarePreset } from "./middleware.js";
+export { createDedupeMiddleware, createMiddlewarePreset } from "./middleware.js";
 export type { MiddlewareFactory, PresetRuntime } from "./middleware.js";
 
 export { App, createApp, createAppFromConfig } from "./app.js";

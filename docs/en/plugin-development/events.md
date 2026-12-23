@@ -69,6 +69,7 @@ Important:
 - `bot:message` is the final downstream of the middleware chain.
 - The command middleware calls `stop` after matching a command, so **command messages do not emit `bot:message`**.
 - Messages stopped by other middleware also do not emit.
+- Duplicate deliveries are deduplicated by `messageId`, so each message fires once; interactions and raw events are deduplicated by `eventId`.
 - Use `bot:raw` or custom middleware if you need every message.
 
 ## 4. bot:interaction

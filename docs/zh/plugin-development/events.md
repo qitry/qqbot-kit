@@ -69,6 +69,7 @@ ctx.events.on("bot:message", async ({ bot, message }) => {
 - `bot:message` 是中间件链的最后一环。
 - 命令中间件匹配到命令后会 `stop`，因此**命令消息不会触发 `bot:message`**。
 - 被其他中间件 `stop` 的消息也不会触发。
+- 重复投递的消息会按 `messageId` 去重，只触发一次；交互与原始事件分别按 `eventId` 去重。
 - 需要处理所有消息（包括命令）时，用 `bot:raw` 或自定义中间件。
 
 `message` 是 `QQBotInboundMessage`，常用字段见[命令](./commands.md#8-命令上下文)。

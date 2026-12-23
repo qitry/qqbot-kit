@@ -218,7 +218,7 @@ await app.stop();
 
 顺序：
 
-1. 停止所有 Bot。
+1. 停止所有 Bot，并清理已保存的网关 session。
 2. 停止每个 Bot 的 bot scope 插件（逆序）。
 3. 停止 app scope 插件（逆序）。
 4. 刷新存储。
@@ -234,6 +234,12 @@ process.once("SIGTERM", () => void app.stop());
 ```
 
 `app.wait()` 会在 `stop()` 后返回。
+
+`qqbot start` 和 `qqbot dev` 会把 SIGINT / SIGTERM / SIGHUP 转发给子进程，并等待子进程优雅退出。不要直接 kill CLI 父进程后留下孤儿子进程：多个进程同时连接同一个 Bot 会收到重复事件。
+
+### 入站去重
+
+运行时按消息 ID、交互 eventId、原始事件 eventId 对入站事件去重（默认 10 分钟、最多 5000 条），重复事件在进入命令和插件前丢弃。QQ 网关仍是至少一次投递，写操作仍需按[最佳实践](./plugin-development/best-practices.md)做幂等。
 
 ## 4. DI 容器
 
