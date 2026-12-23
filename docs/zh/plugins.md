@@ -448,6 +448,18 @@ plugins: {
 
 私聊直接回复，群聊默认只处理 @ 消息（`requireMention`）。上下文按群或用户保存在 `ctx.storage`，支持 `/ai reset` 和 `/ai status`。
 
+开启工具调用（OpenAI function calling）：
+
+```ts
+"@qqbot-kit/plugin-ai": {
+  // ...基础配置
+  tools: ["group_info", "group_members", "group_blacklist"],
+  maxToolRounds: 4,
+}
+```
+
+内置工具：`group_info`、`group_members`、`group_blacklist`，以及仅顶层 `owners` 可用的 `mute_member`、`unmute_member`、`kick_member`。
+
 ## 9. 本地开发
 
 ```bash

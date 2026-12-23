@@ -45,7 +45,7 @@ QQ 官方机器人第三方开发框架与 CLI。CLI 与运行时均使用 Node.
 - 官方插件：admin、health（可选 Bearer token）、scheduler（支持 `qqbot scheduler` CLI 管理任务）、bing-image（`/image` 每日 Bing 壁纸，沙箱 + Bing 域名白名单）、ai（OpenAI 兼容接口的私聊/群聊对话）。
 - 官方测试/娱乐插件：fun（`/fun`、`/dice`、`/coin`、`/choose`、`/roll`、`/rps`、`/8ball`、`/fortune`、`/rate`、`/ship`、`/joke`、`/quote`、`/trivia`、`/guess`）、lab（命令/事件/中间件/存储/DI/生命周期/媒体）、lab-sandbox（沙箱命令/存储/fetch/边界）。均已公开到 npm。
 - 模板：basic、agent、minimal、js、plugin；webhook 模板保留在仓库但明确不支持，CLI/运行时直接报错。
-- 测试：core 39 项、CLI 17 项、testing 2 项、bing-image 4 项、fun 18 项、lab 5 项、plugin-ai 4 项、示例 1 项，共 90 项。
+- 测试：core 39 项、CLI 17 项、testing 2 项、bing-image 4 项、fun 18 项、lab 5 项、plugin-ai 6 项、示例 1 项，共 92 项。
 
 ## 文档
 

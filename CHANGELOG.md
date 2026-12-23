@@ -1,5 +1,15 @@
 # 更新日志
 
+## Unreleased
+
+### 修复
+
+- core：面板元素补充 `type: "command"`，修复 `qqbot panel sync` 返回业务码 30015。
+
+### 新增
+
+- plugin-ai：支持 OpenAI 兼容 function calling / 工具调用，内置 `group_info`、`group_members`、`group_blacklist` 及仅 owner 可用的 `mute_member`、`unmute_member`、`kick_member`。
+
 ## v0.1.6 - 2026-12-23
 
 ### 新增

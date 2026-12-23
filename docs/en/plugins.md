@@ -329,6 +329,18 @@ plugins: {
 
 Private chats reply directly; group chats only handle @ mentions by default (`requireMention`). History is stored in `ctx.storage` per group or user, with `/ai reset` and `/ai status`.
 
+Enable tool calling (OpenAI function calling):
+
+```ts
+"@qqbot-kit/plugin-ai": {
+  // ...base config
+  tools: ["group_info", "group_members", "group_blacklist"],
+  maxToolRounds: 4,
+}
+```
+
+Built-in tools: `group_info`, `group_members`, `group_blacklist`, plus owner-only `mute_member`, `unmute_member`, `kick_member` (top-level `owners`).
+
 ## 9. Local development
 
 ```bash
